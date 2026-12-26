@@ -16,8 +16,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2 { font-family: var(--fd); letter-spacing: -.02em; text-wrap: balance; }
 small { display: block; color: var(--mu); font-size: 12px; line-height: 1.4; }
 
-.app { height: 100dvh; display: grid; grid-template: "h h h" 54px "n v p" minmax(0, 1fr) / 84px minmax(0, 1fr) 328px; }
-.app.none { grid-template: "h" 54px "e" minmax(0, 1fr) / minmax(0, 1fr); }
+.app { height: 100dvh; display: grid; grid-template: "h h h" 54px "n v p" minmax(0, 1fr) "f f f" 26px / 84px minmax(0, 1fr) 328px; }
+.app.none { grid-template: "h" 54px "e" minmax(0, 1fr) "f" 26px / minmax(0, 1fr); }
 header { grid-area: h; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--pn); border-bottom: 1px solid var(--ln); }
 .logo { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
 .logo b { font: 750 18px var(--fd); letter-spacing: -.02em; }
@@ -27,6 +27,11 @@ header { grid-area: h; display: flex; align-items: center; gap: 14px; padding: 0
 .file + .ico { margin-left: 0; }
 .ico { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 8px; margin-left: auto; }
 .ico:hover, nav button:hover { background: var(--sf); }
+
+footer { grid-area: f; display: grid; place-items: center; background: var(--pn); border-top: 1px solid var(--ln); }
+.brand { color: var(--mu); font-size: 12px; line-height: 1; white-space: nowrap; text-align: center; }
+dialog .brand { white-space: normal; line-height: 1.4; }
+.brand a { color: var(--tx); font-weight: 600; text-underline-offset: 2px; }
 
 nav { grid-area: n; background: var(--pn); border-right: 1px solid var(--ln); padding: 10px 7px; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
 nav button { display: grid; justify-items: center; gap: 4px; padding: 10px 2px 8px; border-radius: 9px; font-size: 12px; font-weight: 550; color: var(--mu); }
@@ -134,7 +139,7 @@ dialog { width: min(400px, calc(100vw - 24px)); border: 1px solid var(--ln); bor
 
 @media (max-width: 1080px) { .app:not(.none) { grid-template-columns: 74px minmax(0, 1fr) 296px; } .logo span { display: none; } }
 @media (max-width: 860px) {
-  .app:not(.none) { grid-template: "h" 50px "v" minmax(0, 1fr) "p" 42dvh "n" 58px / minmax(0, 1fr); }
+  .app:not(.none) { grid-template: "h" 50px "v" minmax(0, 1fr) "p" 42dvh "n" 58px "f" 22px / minmax(0, 1fr); }
   nav { flex-direction: row; border: 0; border-top: 1px solid var(--ln); padding: 4px 6px; gap: 2px; justify-content: space-between; }
   nav button { flex: 1; min-width: 52px; padding: 6px 0 4px; gap: 2px; font-size: 11px; }
   .panel { border-left: 0; border-top: 1px solid var(--ln); padding: 12px 16px 0; gap: 13px; } .panel h2 { display: none; } .acts { margin-inline: -16px; padding: 10px 16px; }
@@ -142,6 +147,7 @@ dialog { width: min(400px, calc(100vw - 24px)); border: 1px solid var(--ln); bor
   .file > span, .file em { display: none; } .file .btn { width: 38px; min-height: 36px; padding: 0; }
   .views { top: 8px; } .views button { padding: 6px 9px; font-size: 12px; } .under { left: 8px; right: 8px; bottom: 8px; }
   .busy, .toast { bottom: auto; top: 58px; width: max-content; max-width: calc(100vw - 24px); } .busy { width: calc(100vw - 24px); } .views { top: 8px; } .drop { padding: 22px; } .drop h1 { font-size: 27px; } .film { height: 84px; } .empty { place-items: start center; }
+  .app.none { grid-template-rows: 50px minmax(0, 1fr) 26px; } .brand { font-size: 11px; }
   input[type=range] { height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }

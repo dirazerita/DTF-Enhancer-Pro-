@@ -18,6 +18,9 @@ exports.run = (app, win, fs) => {
     try {
       await wait('document.querySelector(".drop")', 30000, 'halaman awal');
       note('gpu', await js('(async()=>{const a=await navigator.gpu?.requestAdapter().catch(()=>null);return a?`${a.info?.vendor} ${a.info?.architecture} ${a.info?.description}`:"tidak ada"})()'));
+      const merek = await js('JSON.stringify([...document.querySelectorAll("footer .brand, dialog .brand")].map(e=>[e.textContent,e.querySelector("a").href]))');
+      if (merek !== JSON.stringify(Array(2).fill(['Dibuat Oleh : Harindra Darmawan. Powered By Vibetool.Id', 'https://vibetool.id/']))) throw new Error('garis merek berubah: ' + merek);
+      note('garis merek', 'ada');
       await press('Coba dengan contoh'); await wait('document.querySelector(".stage")', 30000, 'contoh'); await idle(60000, 'contoh');
       const t = Date.now();
       await press('Perjelas dan hapus latar'); await idle(420000, 'perjelas');

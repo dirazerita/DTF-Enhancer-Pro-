@@ -13,6 +13,9 @@ export const Mark = ({ s = 30 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500c5.800 7.200 9.500 11.900 9.500 17.300a9.500 9.500 0 0 1-19 0C6.500 14.400 10.200 9.700 16 2.500z" fill="var(--ac)" /><g fill="var(--pn)"><circle cx="12.200" cy="20" r="2.300" /><circle cx="17.600" cy="20" r="1.700" /><circle cx="22" cy="20" r="1.100" /><circle cx="14.900" cy="24.700" r="1.700" /><circle cx="19.400" cy="24.700" r="1.100" /><circle cx="14.900" cy="15.300" r="1.600" /><circle cx="19.400" cy="15.300" r="1" /></g></svg>
 );
 
+// Garis merek pemilik: tulisannya sama persis di kedua bahasa, jadi tidak lewat i18n.
+const Brand = () => <p class="brand">Dibuat Oleh : Harindra Darmawan. Powered By <a href="https://vibetool.id" target="_blank" rel="noopener">Vibetool.Id</a></p>;
+
 const pick = (f?: File | null) => { if (f) void S.open(f, f.name); };
 
 function Empty({ choose }: { choose: () => void }) {
@@ -53,6 +56,7 @@ function Settings() {
       <div class="field"><span class="lab">{t('accent')}</span><div class="sw">{['#e5431c', '#0b7a75', '#1f5fbf', '#a3195b', '#4d7a14', '#b26a00'].map((c) => <button class={c === S.accent.value ? 'on' : ''} style={{ background: c }} aria-label={c} onClick={() => (S.accent.value = c)} />)}</div></div>
       <Seg label={t('device')} items={['auto', 'cpu', 'gpu'] as const} value={S.device.value} name={(v) => t(`d_${v}`)} set={(v) => (S.device.value = v)} />
       <button class="btn wide" onClick={() => d.current?.close()}>{t('close')}</button>
+      <Brand />
     </dialog>
   );
 }
@@ -84,6 +88,7 @@ export function App() {
         <Viewer />
         <Panel />
       </> : <Empty choose={choose} />}
+      <footer><Brand /></footer>
       <Progress />
       {ts && <div class={`toast ${ts.bad ? 'bad' : ''}`} role={ts.bad ? 'alert' : 'status'}>{ts.text}<button aria-label={t('close')} onClick={() => (S.toast.value = null)}><Icon n="close" s={16} /></button></div>}
       <Settings />
