@@ -187,7 +187,7 @@ function boxH(a: Float32Array, b: Float32Array, w: number, h: number, r: number)
   for (let y = 0; y < h; y++) {
     const o = y * w;
     let s = a[o] * (r + 1);
-    for (let i = 0; i < r; i++) s += a[o + Math.min(i, w - 1)];
+    for (let i = 1; i < r; i++) s += a[o + Math.min(i, w - 1)];
     for (let x = 0; x < w; x++) {
       s += a[o + Math.min(x + r, w - 1)];
       b[o + x] = s * n;
@@ -200,7 +200,7 @@ function boxV(a: Float32Array, b: Float32Array, w: number, h: number, r: number)
   const s = new Float32Array(w);
   for (let x = 0; x < w; x++) {
     s[x] = a[x] * (r + 1);
-    for (let i = 0; i < r; i++) s[x] += a[Math.min(i, h - 1) * w + x];
+    for (let i = 1; i < r; i++) s[x] += a[Math.min(i, h - 1) * w + x];
   }
   for (let y = 0; y < h; y++) {
     const p = Math.min(y + r, h - 1) * w, q = Math.max(y - r, 0) * w, o = y * w;

@@ -1,5 +1,5 @@
 import { adjust, printScale } from './core/adjust.ts';
-import { cutByColour, cutByMatte, inspect, matteInput, wand, type Cut } from './core/background.ts';
+import { inspect, matteInput, matteOutput, removeBackground, wand, type Cut } from './core/background.ts';
 import { toPdf, toPng, vectorPdf } from './core/encode.ts';
 import { analyse, enhance, plan, type EnhanceOpt } from './core/enhance.ts';
 import { coverage, halftone } from './core/halftone.ts';
@@ -179,23 +179,16 @@ const handlers: H = {
   },
   reset() { setBaseImg(need().orig); },
   async cut(a, id) {
-    const b = need().base, g = inspect(need().orig), photo = analyse(need().orig).kind === 'foto';
-    const used = a.method === 'otomatis' ? (g.uniform > (photo ? 0.96 : 0.82) ? 'warna' : 'ai') : a.method;
-    let c: Cut;
+    const { base: b, orig: src } = need();
     say(id, 'potong', 0.1);
     await breathe();
-    if (used === 'warna') c = cutByColour(b, a);
-    else {
-      const x = matteInput(b, [0.5, 0.5, 0.5], [1, 1, 1]);
+    const { cut: c, used } = await removeBackground(b, src, a.method, a, async () => {
       say(id, 'potong', 0.2);
-      const y = await ort.run('bg-cepat', 'cpu', x, [1, 3, 1024, 1024], (n, t) => say(id, 'model', t ? n / t : 0));
-      say(id, 'potong', 0.8);
-      const o = new Float32Array(1024 * 1024);
-      let lo = Infinity, hi = -Infinity;
-      for (let i = 0; i < o.length; i++) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; }
-      for (let i = 0; i < o.length; i++) o[i] = (y[i] - lo) / (hi - lo + 1e-6);
-      c = cutByMatte(b, o);
-    }
+      const y = await ort.run('bg-cepat', 'cpu', matteInput(b, [0.5, 0.5, 0.5], [1, 1, 1]), [1, 3, 1024, 1024], (n, t) => say(id, 'model', t ? n / t : 0));
+      say(id, 'potong', 0.7);
+      await breathe();
+      return matteOutput(y);
+    });
     cut = c; undo = []; version++;
     let n = 0;
     for (let i = 0; i < c.alpha.length; i += 4) if (c.alpha[i] > 20) n++;

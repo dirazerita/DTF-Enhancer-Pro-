@@ -80,6 +80,7 @@ function Perjelas() {
   );
 }
 
+const USED: Record<string, Key> = { warna: 'usedColour', kain: 'usedSheet', gabungan: 'usedBoth', ai: 'usedAi', alpha: 'usedAlpha' };
 function Latar() {
   const m = S.method.value, tl = S.tool.value, st = S.cutState.value;
   return (
@@ -93,7 +94,7 @@ function Latar() {
           <Check label={t('flatten')} on={S.flatten.value} set={(v) => (S.flatten.value = v)} />
         </>}
         <button class="btn main wide" disabled={busy()} onClick={() => void S.runCut()}>{t('cutDo')}</button>
-        {st && <p class="status"><Icon n="ok" s={16} />{t(st.used === 'warna' ? 'usedColour' : st.used.startsWith('ai') ? 'usedAi' : st.used === 'alpha' ? 'usedAlpha' : 'usedHand')}</p>}
+        {st && <p class="status"><Icon n="ok" s={16} />{t(USED[st.used] ?? 'usedHand')}</p>}
         {st && <button class="link" disabled={busy()} onClick={() => void S.runUncut()}>{t('uncut')}</button>}
       </Group>
       <Group title={t('fix')}>
