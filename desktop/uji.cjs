@@ -32,6 +32,7 @@ exports.run = (app, win, fs) => {
       await press('Cetak'); await idle(30000, 'cetak'); await shot('4-cetak');
       await js('[...document.querySelectorAll(".acts button")][0].click()'); await got(2); await idle(90000, 'png');
       await press('Simpan PDF'); await got(3);
+      await press('Latar'); await press('AI objek'); await press('Hapus latar'); const t3 = Date.now(); await idle(120000, 'AI objek'); note('AI objek (ms)', Date.now() - t3); await shot('5-ai');
       ok = !(await js('!!document.querySelector(".toast.bad")'));
     } catch (e) { note('GAGAL', String(e?.message ?? e)); await shot('gagal'); }
     note('lulus', ok);

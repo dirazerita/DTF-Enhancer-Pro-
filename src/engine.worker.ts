@@ -180,21 +180,20 @@ const handlers: H = {
   reset() { setBaseImg(need().orig); },
   async cut(a, id) {
     const b = need().base, g = inspect(need().orig), photo = analyse(need().orig).kind === 'foto';
-    const used = a.method === 'otomatis' ? (g.uniform > (photo ? 0.96 : 0.82) ? 'warna' : 'ai-cepat') : a.method;
+    const used = a.method === 'otomatis' ? (g.uniform > (photo ? 0.96 : 0.82) ? 'warna' : 'ai') : a.method;
     let c: Cut;
     say(id, 'potong', 0.1);
     await breathe();
     if (used === 'warna') c = cutByColour(b, a);
     else {
-      const m = used === 'ai-teliti' ? 'bg-teliti' : 'bg-cepat';
-      const x = used === 'ai-teliti' ? matteInput(b, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]) : matteInput(b, [0.5, 0.5, 0.5], [1, 1, 1]);
+      const x = matteInput(b, [0.5, 0.5, 0.5], [1, 1, 1]);
       say(id, 'potong', 0.2);
-      const y = await ort.run(m, 'cpu', x, [1, 3, 1024, 1024], (n, t) => say(id, 'model', t ? n / t : 0));
+      const y = await ort.run('bg-cepat', 'cpu', x, [1, 3, 1024, 1024], (n, t) => say(id, 'model', t ? n / t : 0));
       say(id, 'potong', 0.8);
       const o = new Float32Array(1024 * 1024);
-      if (used === 'ai-teliti') { let lo = Infinity, hi = -Infinity; for (const v of y) { if (v < lo) lo = v; if (v > hi) hi = v; } const logit = lo < -0.01 || hi > 1.01; for (let i = 0; i < o.length; i++) o[i] = logit ? 1 / (1 + Math.exp(-y[i])) : y[i]; }
-      else { let lo = Infinity, hi = -Infinity; for (let i = 0; i < o.length; i++) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; } for (let i = 0; i < o.length; i++) o[i] = (y[i] - lo) / (hi - lo + 1e-6); }
-      if (used === 'ai-teliti') await ort.release(m);
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < o.length; i++) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; }
+      for (let i = 0; i < o.length; i++) o[i] = (y[i] - lo) / (hi - lo + 1e-6);
       c = cutByMatte(b, o);
     }
     cut = c; undo = []; version++;
@@ -321,7 +320,7 @@ self.onmessage = (e: MessageEvent<{ id: number; op: Op | 'abort' | 'native'; arg
       postMessage({ id, ok: true, result: r }, { transfer: t });
     } catch (x) {
       const m = x instanceof Error ? x.message : String(x);
-      postMessage({ id, ok: false, error: /memory|allocation|Array buffer/i.test(m) ? 'MEMORI' : m });
+      postMessage({ id, ok: false, error: /memory|alloc|Array buffer/i.test(m) ? 'MEMORI' : m });
     }
   });
 };

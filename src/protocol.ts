@@ -3,7 +3,7 @@ import type { Halftone } from './core/halftone.ts';
 import type { VectorOpt } from './core/vector.ts';
 
 export type Backing = 'asli' | 'transparan' | 'hijau' | 'hitam' | 'putih' | 'lain';
-export type CutMethod = 'otomatis' | 'warna' | 'ai-cepat' | 'ai-teliti';
+export type CutMethod = 'otomatis' | 'warna' | 'ai';
 export type Kind = 'otomatis' | 'ilustrasi' | 'foto' | 'cepat';
 
 export interface Info {
@@ -39,7 +39,7 @@ export interface Ops {
   enhance: { args: EnhanceArgs; ret: { w: number; h: number; ms: number; device: string } };
   redrawn: { args: { bitmap: ImageBitmap; target: number }; ret: { w: number; h: number; alpha: boolean } };
   reset: { args: Record<string, never>; ret: void };
-  cut: { args: CutArgs; ret: { used: 'warna' | 'ai-cepat' | 'ai-teliti'; kept: number } };
+  cut: { args: CutArgs; ret: { used: 'warna' | 'ai'; kept: number } };
   uncut: { args: Record<string, never>; ret: void };
   brush: { args: Stroke; ret: void };
   wand: { args: { x: number; y: number; tolerance: number; everywhere: boolean }; ret: number };

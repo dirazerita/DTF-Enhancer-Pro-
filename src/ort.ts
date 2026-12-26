@@ -73,16 +73,6 @@ function open(name: string, on: 'cpu' | 'gpu', load: OnLoad) {
   }
   return s;
 }
-/** Model latar memakan memori besar; lepas setelah dipakai. */
-export async function release(name: string) {
-  native?.postMessage({ release: name });
-  for (const d of ['cpu', 'gpu'] as const) {
-    const s = sessions.get(`${d}:${name}`);
-    if (s) { sessions.delete(`${d}:${name}`); await (await s).s.release(); }
-  }
-  files.delete(name);
-}
-
 async function exec(name: string, on: 'cpu' | 'gpu', x: Float32Array, dims: number[], load: OnLoad) {
   if (native) return askNative(name, on, x, dims);
   const { o, s } = await open(name, on, load);

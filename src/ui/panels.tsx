@@ -85,7 +85,7 @@ function Latar() {
   return (
     <>
       <Group>
-        <Seg<CutMethod> label={t('method')} items={['otomatis', 'warna', 'ai-cepat', 'ai-teliti']} value={m} name={(v) => t(`m_${v}`)} set={(v) => (S.method.value = v)} cols={2} />
+        <Seg<CutMethod> label={t('method')} items={['otomatis', 'warna', 'ai']} value={m} name={(v) => t(`m_${v}`)} set={(v) => (S.method.value = v)} cols={3} />
         <p class="note">{t(`h_${m}`)}</p>
         {(m === 'otomatis' || m === 'warna') && <>
           <Slide label={t('tolerance')} min={0} max={100} value={S.tolerance.value} on={bind(S.tolerance)} />

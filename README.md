@@ -23,7 +23,7 @@ npm run desktop    # versi desktop
 | Halaman | Fungsi |
 |---|---|
 | Perjelas | Cek DPI dan ukuran cetak maksimal, perbesar 4× sampai 16× dengan AI, pengenal tingkat keburaman, satu tombol "Perjelas dan hapus latar", gambar ulang lewat OpenAI atau Gemini dengan kunci sendiri |
-| Latar | Otomatis, polos/kain (mengikuti lipatan kaos), AI cepat, AI teliti, lubang dalam, ratakan bayangan lipatan, kuas hapus/pulihkan, klik warna, urungkan |
+| Latar | Otomatis, polos/kain (mengikuti lipatan kaos), AI pencari objek, lubang dalam, ratakan bayangan lipatan, kuas hapus/pulihkan, klik warna, urungkan |
 | Rapikan | Geser tepi −3 sampai +3 px, haluskan, buang bintik, hilangkan piksel setengah transparan, terang, kontras, saturasi |
 | Halftone | Lima jenis raster, tujuh bentuk titik, 15 sampai 65 LPI, sudut, warna kaos |
 | Vektor | Jumlah warna, detail, kehalusan; simpan SVG, PDF, EPS |
@@ -33,7 +33,7 @@ Tampilan: geser sebelum/sesudah, berdampingan, hasil, dan di kaos. Bahasa Indone
 
 ## Kecepatan
 
-Diukur di komputer uji 4 inti tanpa kartu grafis, foto kaos 620 × 700 px menjadi 3.200 px, termasuk hapus latar: sekitar 13 detik di versi desktop, 16 detik di browser. Laptop lama akan lebih lama. Bila ada kartu grafis yang mendukung, aplikasi menguji satu ubin lebih dulu dan hanya memakainya bila hasilnya sama dan lebih cepat. "AI teliti" memakai model yang jauh lebih berat.
+Diukur di komputer uji 4 inti tanpa kartu grafis, foto kaos 620 × 700 px menjadi 3.200 px, termasuk hapus latar: sekitar 13 detik di versi desktop, 16 detik di browser. Laptop lama akan lebih lama. Bila ada kartu grafis yang mendukung, aplikasi menguji satu ubin lebih dulu dan hanya memakainya bila hasilnya sama dan lebih cepat.
 
 ## Susunan kode
 

@@ -2,7 +2,7 @@
 const path = require('node:path');
 const os = require('node:os');
 const dir = process.argv[2];
-const NAMES = new Set(['sr-cepat', 'sr-umum', 'sr-ilustrasi', 'bg-cepat', 'bg-teliti']);
+const NAMES = new Set(['sr-cepat', 'sr-umum', 'sr-ilustrasi', 'bg-cepat']);
 let ort = null;
 try { ort = require('onnxruntime-node'); } catch (e) { console.error('ONNX Runtime tidak bisa dimuat:', e.message); }
 
@@ -26,7 +26,6 @@ process.parentPort.on('message', (m) => {
   const port = m.ports[0];
   if (!port) return;
   port.on('message', ({ data: q }) => {
-    if (q.release) { for (const on of ['cpu', 'gpu']) { const s = open.get(`${on}:${q.release}`); if (s) { open.delete(`${on}:${q.release}`); chain[on] = chain[on].then(async () => (await s).release()).catch(() => {}); } } return; }
     const line = q.on === 'gpu' ? 'gpu' : 'cpu';
     chain[line] = chain[line].then(async () => {
       try {

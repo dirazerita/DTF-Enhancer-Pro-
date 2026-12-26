@@ -5,7 +5,6 @@
   "private": true,
   "type": "module",
   "description": "Studio penyiapan desain sablon DTF: pertajam, hapus latar, halftone, vektor, siap cetak 300 DPI",
-  "author": "Harindra Darmawan",
   "main": "desktop/main.cjs",
   "scripts": {
     "prepare-ort": "node tools/copy-ort.mjs",
