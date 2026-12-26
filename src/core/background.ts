@@ -197,13 +197,15 @@ function letterHoles(img: Img, bg: Uint8Array, dist: Float32Array, T: number, ho
   components(ink, w, h, (px) => {
     if (px.length > N * 0.02) return;
     let top = 0, inside = 0;
-    for (const i of px) { if (dist[i] > top) top = dist[i]; if (dist[i] < T * 0.75) inside++; }
+    for (const i of px) { if (dist[i] > top) top = dist[i]; }
+    const low = Math.max(T * 0.75, top * 0.25);
+    for (const i of px) if (dist[i] < low) inside++;
     if (!inside) return;
     const s = [0, 0, 0], q = [0, 0, 0];
     let n = 0;
     for (const i of px) if (dist[i] > top * 0.7) { oklabDim(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], lab); n++; for (let k = 0; k < 3; k++) { s[k] += lab[k]; q[k] += lab[k] * lab[k]; } }
     const spread = Math.sqrt([0, 1, 2].reduce((v, k) => v + Math.max(0, q[k] / n - (s[k] / n) ** 2), 0));
-    if (spread < 0.06) for (const i of px) if (dist[i] < T * 0.75) inner[i] = 1;
+    if (spread < 0.06) for (const i of px) if (dist[i] < low) inner[i] = 1;
   });
   components(inner, w, h, (px) => { if (px.length >= Math.max(6, (long / 520) ** 2)) for (const i of px) bg[i] = hole[i] = 1; });
 }
@@ -529,19 +531,20 @@ function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array
     const x = i % w, y = (i / w) | 0, p = i * 4;
     const B0 = back[i * 3], B1 = back[i * 3 + 1], B2 = back[i * 3 + 2];
     const u0 = d[p] - B0, u1 = d[p + 1] - B1, u2 = d[p + 2] - B2, u = Math.hypot(u0, u1, u2);
-    const W = soft[i] || u < 40 ? far : R + 1, S = W > 12 ? 3 : W > 5 ? 2 : 1;
+    const W = soft[i] || u < 40 ? far : R + 1, S = W > 12 ? 3 : W > 5 ? 2 : 1, E = Math.ceil(W / S) * S; // kisinya selalu melewati piksel ini sendiri
     // Warna penuh desain di sekitar: searah dengan warna piksel ini, tetapi paling jauh dari latar.
-    let m = 0;
+    let m = 0, peak = 0, pj = i;
     for (let pass = 0; pass < 2; pass++) {
-      if (pass && m === 0) break;
+      if (pass && m === 0) { if (u < 40) alpha[i] = 0; break; }
       let F0 = 0, F1 = 0, F2 = 0, Q = 0, top = 0, all = 0;
-      for (let dy = -W; dy <= W; dy += S) for (let dx = -W; dx <= W; dx += S) {
+      for (let dy = -E; dy <= E; dy += S) for (let dx = -E; dx <= E; dx += S) {
         const xx = x + dx, yy = y + dy;
         if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
         const j = yy * w + xx;
         if (bg[j]) continue;
         const q = j * 4, v0 = d[q] - B0, v1 = d[q + 1] - B1, v2 = d[q + 2] - B2, v = Math.hypot(v0, v1, v2);
         if (v > all) all = v;
+        if (!pass && v > peak && dx <= R + 1 && dx >= -R - 1 && dy <= R + 1 && dy >= -R - 1) { peak = v; pj = j; }
         if (u > 14 && v0 * u0 + v1 * u1 + v2 * u2 < 0.94 * u * v) continue;
         if (!pass) { if (v > top) top = v; continue; }
         if (v < m * 0.85) continue;
@@ -559,7 +562,12 @@ function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array
       F0 /= Q; F1 /= Q; F2 /= Q;
       const v0 = F0 - B0, v1 = F1 - B1, v2 = F2 - B2, len = v0 * v0 + v1 * v1 + v2 * v2;
       if (len < 60) break;
-      const a = clamp(((u0 * v0 + u1 * v1 + u2 * v2) / len - 0.12) / 0.76, 0, 1);
+      let a = clamp(((u0 * v0 + u1 * v1 + u2 * v2) / len - 0.12) / 0.76, 0, 1);
+      if (u < peak * 0.62) {
+        // Masih menanjak menuju warna yang jauh lebih kuat: ini tepi, bukan tinta gelap tersendiri.
+        const cap = clamp((u / peak - 0.12) / 0.76, 0, 1);
+        if (cap < a) { a = cap; F0 = d[pj * 4]; F1 = d[pj * 4 + 1]; F2 = d[pj * 4 + 2]; }
+      }
       alpha[i] = a * 255;
       if (a < 0.97) { fg.data[p] = F0; fg.data[p + 1] = F1; fg.data[p + 2] = F2; }
     }
