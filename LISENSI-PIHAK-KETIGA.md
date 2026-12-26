@@ -44,6 +44,14 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Apache License 2.0 (IS-Net)
+## Teks lengkap di folder `lisensi/`
 
-Teks lengkap: `lisensi/Apache-2.0.txt`.
+| Komponen | Berkas |
+|---|---|
+| IS-Net | `Apache-2.0.txt` |
+| ONNX Runtime | `ONNX-Runtime-MIT.txt`, `ONNX-Runtime-ThirdPartyNotices.txt` |
+| DirectML (versi Windows) | `DirectML.txt`, `DirectML-ThirdPartyNotices.txt` |
+| Preact, Preact Signals | `Preact-MIT.txt`, `Preact-Signals-MIT.txt` |
+| Huruf | `OFL-Bricolage-Grotesque.txt`, `OFL-Instrument-Sans.txt` |
+
+Lisensi Electron dan Chromium ada di folder aplikasi Windows: `LICENSE.electron.txt` dan `LICENSES.chromium.html`.

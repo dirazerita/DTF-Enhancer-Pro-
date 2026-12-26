@@ -2,13 +2,11 @@
 
 Studio penyiapan desain sablon DTF: memperjelas gambar buram, menghapus latar, membuat halftone, mengubah ke vektor, lalu menyimpan PNG atau PDF siap cetak 300 DPI. Berjalan di browser HP dan PC, dan sebagai aplikasi Windows. Gambar diolah di perangkat pemakai, tanpa server dan tanpa biaya per gambar.
 
-"Tinta Tajam" adalah nama sementara. Ganti di `package.json`, `index.html`, `public/manifest.webmanifest`, `src/ui/app.tsx`, dan `src/core/encode.ts`.
-
 ## Mencoba
 
-**Windows.** Buka tab [Actions](../../actions), pilih "Bangun" yang terbaru, unduh `TintaTajam-Windows`. Isinya pemasang (Setup) dan versi tanpa pasang (Portable). Windows menampilkan peringatan SmartScreen karena aplikasinya belum ditandatangani: pilih *More info*, lalu *Run anyway*.
+**Windows.** Buka halaman [Releases](../../releases), lalu unduh `TintaTajam-Setup` untuk dipasang atau `TintaTajam-Portable` untuk langsung dijalankan. Windows menampilkan peringatan SmartScreen karena aplikasinya belum ditandatangani: pilih *More info*, lalu *Run anyway*.
 
-**Web.** Unduh `TintaTajam-Web` dari tempat yang sama, lalu unggah isinya ke folder mana pun di hosting (misalnya `public_html/tinta` di Hostinger). Wajib HTTPS. Tidak butuh PHP atau database. Setelah dibuka sekali, aplikasi bisa dipakai tanpa internet dan dipasang ke layar utama HP.
+**Web.** Unduh `TintaTajam-Web` (zip) dari halaman yang sama, buka zip-nya, lalu unggah isinya ke folder mana pun di hosting (misalnya `public_html/tinta` di Hostinger). Wajib HTTPS. Tidak butuh PHP atau database. Setelah dibuka sekali, aplikasi bisa dipakai tanpa internet dan dipasang ke layar utama HP.
 
 **Dari kode.** Node 22:
 
@@ -45,6 +43,7 @@ Diukur di komputer uji 4 inti tanpa kartu grafis, foto kaos 620 × 700 px menjad
 - `desktop/` pembungkus Electron; `mesin.cjs` menjalankan model di proses terpisah, `uji.cjs` uji asap paket
 - `tools/` konversi model
 - `test/` uji algoritma: `npm test`
+- `catatan-rilis/` isi halaman rilis. Rilis baru: naikkan `version` di `package.json`, tulis `catatan-rilis/v<versi>.md`, lalu jalankan alur "Bangun" secara manual dengan tag `v<versi>`
 
 ## Lisensi
 

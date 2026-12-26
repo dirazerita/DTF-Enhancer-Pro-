@@ -3,8 +3,16 @@ on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag rilis, misalnya v1.0.0. Kosongkan bila hanya membangun.'
+        required: false
+      prarilis:
+        description: 'Tandai sebagai pra-rilis'
+        type: boolean
+        default: true
 permissions: { contents: read }
-concurrency: { group: "bangun-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "bangun-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
 env: { ONNXRUNTIME_NODE_INSTALL: skip }
 jobs:
   web:
@@ -21,7 +29,7 @@ jobs:
         with: { name: TintaTajam-Web, path: dist, include-hidden-files: true, if-no-files-found: error }
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,14 +37,51 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run paket-windows
-      - name: Uji paket jadi
+      - name: Uji pemasang dan versi portable
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "keluar\win-unpacked\Tinta Tajam.exe" -ArgumentList '--uji', "$PWD\keluar\uji" -PassThru -Wait
-          Get-Content keluar\uji\laporan.json
-          exit $p.ExitCode
+          $setup = (Get-ChildItem keluar\TintaTajam-Setup-*.exe).FullName
+          $portable = (Get-ChildItem keluar\TintaTajam-Portable-*.exe).FullName
+          $tujuan = "$env:RUNNER_TEMP\TintaTajam"
+          $p = Start-Process $setup -ArgumentList '/S', "/D=$tujuan" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Pemasang gagal: $($p.ExitCode)" }
+          foreach ($f in 'Tinta Tajam.exe', 'LISENSI-PIHAK-KETIGA.md', 'lisensi\Apache-2.0.txt', 'lisensi\DirectML.txt', 'LICENSE.electron.txt', 'LICENSES.chromium.html') {
+            if (-not (Test-Path "$tujuan\$f")) { throw "Tidak ada di hasil pasang: $f" }
+          }
+          foreach ($u in @(@('terpasang', "$tujuan\Tinta Tajam.exe"), @('portable', $portable))) {
+            $dir = "$PWD\keluar\uji\$($u[0])"
+            $p = Start-Process -FilePath $u[1] -ArgumentList '--uji', $dir -PassThru -Wait
+            $lap = Get-Content "$dir\laporan.json" -Raw
+            $isi = ($lap | ConvertFrom-Json | ForEach-Object { "$($_.k): $($_.v)" }) -join ' | '
+            Write-Output "::notice title=Uji $($u[0])::$isi"
+            if ($p.ExitCode -ne 0) { throw "Uji $($u[0]) gagal: $($p.ExitCode)" }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: uji-windows, path: keluar/uji, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: TintaTajam-Windows, path: keluar/TintaTajam-*.exe, if-no-files-found: error }
+  rilis:
+    if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
+    needs: [web, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      PRA: ${{ inputs.prarilis }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: TintaTajam-Web, path: web }
+      - uses: actions/download-artifact@v4
+        with: { name: TintaTajam-Windows, path: berkas }
+      - run: |
+          V=$(node -p "require('./package.json').version")
+          [ "$TAG" = "v$V" ] || { echo "::error::Tag $TAG tidak cocok dengan versi $V"; exit 1; }
+          test -f web/.htaccess && test -f web/LISENSI-PIHAK-KETIGA.md && test -f web/lisensi/Apache-2.0.txt
+          (cd web && zip -qr "../berkas/TintaTajam-Web-$V.zip" .)
+          ls -l berkas
+          for f in Setup-$V.exe Portable-$V.exe Web-$V.zip; do test -s "berkas/TintaTajam-$f"; done
+          ARG=(); [ "$PRA" = "true" ] && ARG+=(--prerelease)
+          gh release create "$TAG" berkas/* --target "$GITHUB_SHA" --title "Tinta Tajam $V" --notes-file "catatan-rilis/$TAG.md" "${ARG[@]}"
