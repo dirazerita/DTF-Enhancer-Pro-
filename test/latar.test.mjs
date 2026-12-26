@@ -131,3 +131,53 @@ test('lubang dalam yang diminta tidak ditutup lagi oleh AI', async () => {
   assert.equal(await at(false), 255);
   assert.equal(cutByColour(a, { ...O, holes: true }).alpha[150 * w + 150], 0);
 });
+
+const paint = (w, h, f) => { const a = newImg(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.data.set([...f(x, y), 255], (y * w + x) * 4); return a; };
+const always = (f) => async () => Float32Array.from({ length: 1 << 20 }, (_, i) => (f((i % 1024) / 1024, (i >> 10) / 1024) ? 1 : 0));
+
+test('lingkar gelap hasil penajaman tidak ikut tercetak, garis luar yang memang ada tetap utuh', () => {
+  const cloth = [185, 28, 32], ink = [245, 190, 60], bar = (x, y) => y > 60 && y < 140 && x > 40 && x < 260 && (x - 40) % 44 < 22;
+  const src = paint(300, 200, (x, y) => (bar(x, y) ? ink : cloth)), img = resize(src, 900, 600);
+  // Lingkar tiruan: kain di sekitar tinta digelapkan, seperti yang dilakukan model penajam.
+  const near = blurF(Float32Array.from({ length: 900 * 600 }, (_, i) => (bar(Math.floor((i % 900) / 3), Math.floor(i / 900 / 3)) ? 1 : 0)), 900, 600, 5);
+  const halo = [], core = [];
+  for (let i = 0; i < 540000; i++) {
+    const x = i % 900, y = (i / 900) | 0, on = bar(Math.floor(x / 3), Math.floor(y / 3));
+    if (!on && near[i] > 0.08 && near[i] < 0.4) { for (let c = 0; c < 3; c++) img.data[i * 4 + c] = [80, 2, 24][c]; halo.push(i); }
+    if (on && near[i] > 0.75) core.push(i);
+  }
+  const cut = cutByColour(img, O, undefined, src);
+  assert.ok(share(halo, (i) => cut.alpha[i] > 60) < 0.03, `lingkar ${share(halo, (i) => cut.alpha[i] > 60)}`);
+  assert.ok(share(core, (i) => cut.alpha[i] > 250) > 0.995, 'isi huruf harus pekat');
+  // Garis gelap yang sama, tetapi sudah ada di gambar asal: itu bagian desain.
+  const real = resize(img, 300, 200, true), kept = cutByColour(img, O, undefined, real);
+  assert.ok(share(halo, (i) => kept.alpha[i] > 200) > 0.9, `garis ${share(halo, (i) => kept.alpha[i] > 200)}`);
+});
+
+test('desain yang nyaris sewarna kain tidak habis di mode Otomatis', async () => {
+  const on = (x, y) => y > 220 && y < 330 && x > 120 && x < 580 && x % 60 < 26;
+  const img = paint(700, 800, (x, y) => (on(x, y) ? [52, 53, 60] : [32, 33, 39])), id = [];
+  for (let i = 0; i < 560000; i++) if (on(i % 700, (i / 700) | 0)) id.push(i);
+  const { cut } = await removeBackground(img, img, 'otomatis', O, always((x, y) => on(Math.floor(x * 700), Math.floor(y * 800))));
+  assert.ok(share(id, (i) => cut.alpha[i] > 180) > 0.9, `tersisa ${share(id, (i) => cut.alpha[i] > 180)}`);
+});
+
+test('garis hitam di antara bidang warna tetap ada di kaos hitam, sela rambut di latar polos terbuka', async () => {
+  const cols = [[230, 80, 50], [250, 190, 60], [60, 150, 120]], disc = (x, y) => Math.hypot(x - 350, y - 400) < 240;
+  const art = paint(700, 800, (x, y) => (disc(x, y) && x % 48 > 6 && y % 48 > 6 ? cols[((x / 48) | 0) % 3] : [24, 24, 28])), line = [];
+  for (let i = 0; i < 560000; i++) { const x = i % 700, y = (i / 700) | 0; if (Math.hypot(x - 350, y - 400) < 200 && (x % 48 < 4 || y % 48 < 4)) line.push(i); }
+  const a = (await removeBackground(art, art, 'ai', O, always((x, y) => disc(x * 700, y * 800)))).cut;
+  assert.ok(share(line, (i) => a.alpha[i] > 200) > 0.95, `garis ${share(line, (i) => a.alpha[i] > 200)}`);
+
+  // Kepala dengan helai tipis ke segala arah; model menganggap seluruh gumpalannya objek.
+  const hair = (x, y) => { const r = Math.hypot(x - 350, y - 400), t = Math.atan2(y - 400, x - 350); return r < 120 || (r < 270 && Math.abs(Math.sin(t * 75 + r / 40)) * (r / 75) < 1.4); };
+  const pic = paint(700, 800, (x, y) => (hair(x, y) ? [48, 32, 26] : [206, 209, 213])), gap = [], head = [];
+  for (let i = 0; i < 560000; i++) {
+    const x = i % 700, y = (i / 700) | 0, r = Math.hypot(x - 350, y - 400);
+    if (r < 110) head.push(i);
+    if (r > 150 && r < 250 && !hair(x, y) && !hair(x + 1, y) && !hair(x - 1, y) && !hair(x, y + 1) && !hair(x, y - 1)) gap.push(i);
+  }
+  const b = (await removeBackground(pic, pic, 'ai', O, always((x, y) => Math.hypot(x * 700 - 350, y * 800 - 400) < 262))).cut;
+  assert.ok(share(gap, (i) => b.alpha[i] < 60) > 0.85, `sela ${share(gap, (i) => b.alpha[i] < 60)}`);
+  assert.ok(share(head, (i) => b.alpha[i] > 250) > 0.999, 'kepala harus utuh');
+});

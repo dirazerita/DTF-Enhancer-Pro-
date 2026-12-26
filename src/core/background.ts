@@ -92,11 +92,47 @@ export interface ColourOpt {
   flatten: boolean;
 }
 
-/** Hapus latar polos atau kain dengan mengikuti warna latar setempat. */
-export function cutByColour(img: Img, o: ColourOpt, sheet?: Sheet): Cut {
+/**
+ * Penajaman AI menambah lingkar gelap atau terang di kain sekeliling tinta. Warna yang tidak pernah ada di sekitar titik
+ * yang sama pada gambar asal dikembalikan ke rentang aslinya, supaya tidak terbaca sebagai tinta. Null bila gambar tidak diperbesar.
+ */
+export function dering(img: Img, src: Img, slack = 10): Img | null {
+  const { w, h, data: d } = img, W = src.w, H = src.h, s = src.data;
+  if (w * h < W * H * 1.7 || Math.abs(w / h / (W / H) - 1) > 0.02) return null;
+  const lo = new Uint8ClampedArray(W * H * 3), hi = new Uint8ClampedArray(W * H * 3);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) {
+    let a = 255, b = 0;
+    for (let yy = Math.max(0, y - 1); yy <= Math.min(H - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(W - 1, x + 1); xx++) {
+      const v = s[(yy * W + xx) * 4 + c];
+      if (v < a) a = v;
+      if (v > b) b = v;
+    }
+    lo[(y * W + x) * 3 + c] = a - slack; hi[(y * W + x) * 3 + c] = b + slack;
+  }
+  const out = newImg(w, h), e = out.data;
+  for (let y = 0; y < h; y++) {
+    const fy = clamp(((y + 0.5) * H) / h - 0.5, 0, H - 1), y0 = fy | 0, ty = fy - y0, r0 = y0 * W, r1 = Math.min(H - 1, y0 + 1) * W;
+    for (let x = 0; x < w; x++) {
+      const fx = clamp(((x + 0.5) * W) / w - 0.5, 0, W - 1), x0 = fx | 0, tx = fx - x0, x1 = Math.min(W - 1, x0 + 1), p = (y * w + x) * 4;
+      const a = (r0 + x0) * 3, b = (r0 + x1) * 3, f = (r1 + x0) * 3, g = (r1 + x1) * 3, k1 = (1 - tx) * (1 - ty), k2 = tx * (1 - ty), k3 = (1 - tx) * ty, k4 = tx * ty;
+      for (let c = 0; c < 3; c++) {
+        const v = d[p + c], L = lo[a + c] * k1 + lo[b + c] * k2 + lo[f + c] * k3 + lo[g + c] * k4;
+        if (v < L) { e[p + c] = L; continue; }
+        const M = hi[a + c] * k1 + hi[b + c] * k2 + hi[f + c] * k3 + hi[g + c] * k4;
+        e[p + c] = v > M ? M : v;
+      }
+      e[p + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/** Hapus latar polos atau kain dengan mengikuti warna latar setempat. `src`: gambar sebelum diperjelas, bila ada. */
+export function cutByColour(img: Img, o: ColourOpt, sheet?: Sheet, src?: Img): Cut {
+  const calm = src ? dering(img, src) : null, seen = calm ?? img;
   const { w, h } = img, long = Math.max(w, h), N = w * h;
   const ss = Math.min(1, 420 / long);
-  const sm = resize(img, w * ss, h * ss, true);
+  const sm = resize(seen, w * ss, h * ss, true);
   const { map, plain } = localBackdrop(sm, o.tolerance, sheet?.w === sm.w && sheet.h === sm.h ? sheet : undefined);
 
   // `dist`: jarak ke warna latar di tempat itu. `tint` mengabaikan gelap-terang, jadi bayangan lipatan nyaris nol di sana.
@@ -115,7 +151,23 @@ export function cutByColour(img: Img, o: ColourOpt, sheet?: Sheet): Cut {
       tint[i] = Math.hypot(dl * 0.2, hueGap(r, g, b, R, G, B));
     }
   };
+  // Lingkar penajaman: warnanya menyeberang ke sisi kain yang berlawanan dari tinta, atau di gambar asal memang masih kain.
+  const ring = new Uint8Array(calm ? N : 0);
   measure(img.data);
+  if (calm) {
+    const d = img.data, e = calm.data, p3 = [0, 0, 0], q3 = [0, 0, 0];
+    for (let i = 0; i < N; i++) {
+      const p = i * 4;
+      if (Math.abs(d[p] - e[p]) + Math.abs(d[p + 1] - e[p + 1]) + Math.abs(d[p + 2] - e[p + 2]) < 12) continue;
+      const R = clamp(big[i * 3], 0, 255), G = clamp(big[i * 3 + 1], 0, 255), B = clamp(big[i * 3 + 2], 0, 255);
+      oklabDim(e[p], e[p + 1], e[p + 2], p3);
+      oklabDim(R, G, B, q3);
+      const far = Math.hypot((p3[0] - q3[0]) * 0.8, (p3[1] - q3[1]) * 1.5, (p3[2] - q3[2]) * 1.5);
+      const a0 = d[p] - R, a1 = d[p + 1] - G, a2 = d[p + 2] - B, b0 = e[p] - R, b1 = e[p + 1] - G, b2 = e[p + 2] - B;
+      const across = a0 * b0 + a1 * b1 + a2 * b2 < 0.1 * Math.hypot(a0, a1, a2) * Math.hypot(b0, b1, b2);
+      if (across || (far < T && far < dist[i])) { ring[i] = 1; tint[i] = Math.min(tint[i], across ? 0 : hueGap(e[p], e[p + 1], e[p + 2], R, G, B)); dist[i] = across ? 0 : far; }
+    }
+  }
   // Naik turunnya benang di bagian yang pasti kain.
   const weave = () => {
     const v: number[] = [];
@@ -128,7 +180,7 @@ export function cutByColour(img: Img, o: ColourOpt, sheet?: Sheet): Cut {
   // Kain rajut atau bertekstur: cari batas pada gambar yang benangnya diratakan, dengan ambang lebih longgar.
   let rough = weave();
   if (rough > T * 0.8) {
-    measure(soften(img, long / 520).data);
+    measure(soften(seen, long / 520).data);
     rough = weave();
     T = clamp(rough * 1.25, T, T * 2);
   }
@@ -139,7 +191,7 @@ export function cutByColour(img: Img, o: ColourOpt, sheet?: Sheet): Cut {
     for (let i = 0; i < N; i++) if (f[i] < 0.98) off[i] = bg[i] = 1;
   }
   flood(dist, bg, w, h, T);
-  sweep(img, bg, w, h, T * 0.62, Math.round(long / 110));
+  sweep(seen, bg, w, h, T * 0.62, Math.round(long / 110));
   const hole = new Uint8Array(N);
   if (o.holes) {
     // Daerah tertutup hanya dibuang bila benar-benar sewarna latar.
@@ -184,7 +236,7 @@ export function cutByColour(img: Img, o: ColourOpt, sheet?: Sheet): Cut {
   });
 
   letterHoles(img, bg, dist, T, hole, long);
-  const cut = refine(img, bg, dist, big, Math.max(2, Math.round(long / 420)), soft);
+  const cut = refine(img, bg, dist, big, Math.max(2, Math.round(long / 420)), soft, ring);
   if (o.flatten) flattenFolds(cut.fg, cut.alpha, big);
   cut.hole = hole;
   return cut;
@@ -498,7 +550,7 @@ function edgeWidth(bg: Uint8Array, dist: Float32Array, w: number, h: number, max
 }
 
 /** Hitung tepi halus dan bersihkan sisa warna latar (halo) di garis batas. */
-function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array, max: number, soft: Uint8Array): Cut {
+function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array, max: number, soft: Uint8Array, ring: Uint8Array): Cut {
   const { w, h } = img, N = w * h, d = img.data;
   const R = clamp(edgeWidth(bg, dist, w, h, max) + 1, 2, max);
   const alpha = new Uint8ClampedArray(N);
@@ -528,12 +580,18 @@ function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array
   // Goresan pudar menyatu dengan derau JPEG di sekitarnya, jadi warna penuhnya dicari lebih jauh.
   const far = Math.max(R + 1, Math.round(Math.max(w, h) / 220));
   for (const i of band) {
+    if (ring[i]) { alpha[i] = 0; continue; }
     const x = i % w, y = (i / w) | 0, p = i * 4;
     const B0 = back[i * 3], B1 = back[i * 3 + 1], B2 = back[i * 3 + 2];
     const u0 = d[p] - B0, u1 = d[p + 1] - B1, u2 = d[p + 2] - B2, u = Math.hypot(u0, u1, u2);
+    // Bidang rata, bukan tanjakan tepi: tinta penuh walau di sebelahnya ada warna yang lebih kuat.
+    if (!bg[i] && u > (soft[i] ? 45 : 30) && x > 1 && x < w - 2 && y > 1 && y < h - 2) {
+      const gap = (k: number) => Math.hypot(d[p + k] - d[p - k], d[p + k + 1] - d[p - k + 1], d[p + k + 2] - d[p - k + 2]), lim = u * 0.2 + 3;
+      if (gap(8) < lim && gap(w * 8) < lim && !(ring.length && (ring[i - 1] || ring[i + 1] || ring[i - w] || ring[i + w]))) continue;
+    }
     const W = soft[i] || u < 40 ? far : R + 1, S = W > 12 ? 3 : W > 5 ? 2 : 1, E = Math.ceil(W / S) * S; // kisinya selalu melewati piksel ini sendiri
     // Warna penuh desain di sekitar: searah dengan warna piksel ini, tetapi paling jauh dari latar.
-    let m = 0, peak = 0, pj = i;
+    let m = 0, peak = 0, pj = i, hit = false;
     for (let pass = 0; pass < 2; pass++) {
       if (pass && m === 0) { if (u < 40) alpha[i] = 0; break; }
       let F0 = 0, F1 = 0, F2 = 0, Q = 0, top = 0, all = 0;
@@ -541,7 +599,7 @@ function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array
         const xx = x + dx, yy = y + dy;
         if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
         const j = yy * w + xx;
-        if (bg[j]) continue;
+        if (bg[j] || ring[j]) continue;
         const q = j * 4, v0 = d[q] - B0, v1 = d[q + 1] - B1, v2 = d[q + 2] - B2, v = Math.hypot(v0, v1, v2);
         if (v > all) all = v;
         if (!pass && v > peak && dx <= R + 1 && dx >= -R - 1 && dy <= R + 1 && dy >= -R - 1) { peak = v; pj = j; }
@@ -553,6 +611,12 @@ function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array
       }
       if (!pass) {
         m = top;
+        if (ring.length && peak > 40) {
+          // Sisa lingkar penajaman di sela tinta dan kain.
+          const k = pj * 4;
+          for (let dy = -2; dy <= 2 && !hit; dy++) for (let dx = -2; dx <= 2; dx++) if (x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h && ring[i + dy * w + dx]) { hit = true; break; }
+          if (hit && u0 * (d[k] - B0) + u1 * (d[k + 1] - B1) + u2 * (d[k + 2] - B2) < 0.3 * u * peak) { alpha[i] = 0; break; }
+        }
         if (soft[i] && ((u < all * 0.2 && u < 30) || (m < all * 0.45 && m < 45))) { alpha[i] = 0; break; }
         // Lingkar gelap hasil penajaman di sekeliling warna terang bukan bagian desain.
         if (m < all * 0.3 && m < 40) { alpha[i] = 0; break; }
@@ -563,14 +627,32 @@ function refine(img: Img, bg: Uint8Array, dist: Float32Array, back: Float32Array
       const v0 = F0 - B0, v1 = F1 - B1, v2 = F2 - B2, len = v0 * v0 + v1 * v1 + v2 * v2;
       if (len < 60) break;
       let a = clamp(((u0 * v0 + u1 * v1 + u2 * v2) / len - 0.12) / 0.76, 0, 1);
-      if (u < peak * 0.62) {
+      const k0 = d[pj * 4] - B0, k1 = d[pj * 4 + 1] - B1, k2 = d[pj * 4 + 2] - B2, along = (u0 * k0 + u1 * k1 + u2 * k2) / Math.max(1, peak);
+      if (hit || (step[i] === 1 && u < peak * 0.4) ? along < peak * 0.8 : u < peak * 0.62 && u * u - along * along < 24 * 24) {
         // Masih menanjak menuju warna yang jauh lebih kuat: ini tepi, bukan tinta gelap tersendiri.
-        const cap = clamp((u / peak - 0.12) / 0.76, 0, 1);
+        const cap = clamp(((hit || step[i] === 1 ? along : u) / peak - 0.12) / 0.76, 0, 1);
         if (cap < a) { a = cap; F0 = d[pj * 4]; F1 = d[pj * 4 + 1]; F2 = d[pj * 4 + 2]; }
       }
       alpha[i] = a * 255;
       if (a < 0.97) { fg.data[p] = F0; fg.data[p + 1] = F1; fg.data[p + 2] = F2; }
     }
+  }
+  // Titik tunggal yang berbeda sendiri dari delapan tetangganya diratakan; garis satu piksel tetap utuh.
+  for (let pass = 0; pass < 2; pass++) {
+    const at: number[] = [], to: number[] = [];
+    for (const i of band) {
+      const x = i % w;
+      if (x < 1 || x > w - 2 || i < w || i >= N - w) continue;
+      let lo = 255, lo2 = 255, hi = 0, hi2 = 0;
+      for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) if (dx || dy) {
+        const v = alpha[i + dy + dx];
+        if (v < lo) { lo2 = lo; lo = v; } else if (v < lo2) lo2 = v;
+        if (v > hi) { hi2 = hi; hi = v; } else if (v > hi2) hi2 = v;
+      }
+      const a = alpha[i];
+      if (a < lo2 || a > hi2) { at.push(i); to.push(a < lo2 ? lo2 : hi2); }
+    }
+    for (let k = 0; k < at.length; k++) alpha[at[k]] = to[k];
   }
   return { fg, alpha };
 }
@@ -702,6 +784,12 @@ export function merge(img: Img, col: Cut, ai: Cut, matte: Float32Array, trust = 
     }
     if (px.length < n * 0.0004 || p / px.length < 0.68 || touch / edge < 0.55) for (const i of px) add[i] = 0;
   });
+  // Garis luar gambar yang sewarna kain (garis hitam di kaos hitam): jauh di dalam objek menurut AI dan diapit bidang tinta yang lebar.
+  // Sela rambut diapit helai tipis, celah antarhuruf dekat tepi objek; keduanya tidak ikut.
+  const deep = new Uint8Array(n), fat = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { deep[i] = a[i] > 225 && P[i] > 0.8 ? 1 : 0; fat[i] = c[i] > 200 ? 1 : 0; }
+  const core = grow(deep, W, H, Math.round(Math.max(W, H) / 60), 0), wide = blurF(Float32Array.from(grow(grow(fat, W, H, 3, 0), W, H, 3, 1)), W, H, Math.max(W, H) / 110);
+  for (let i = 0; i < n; i++) if (core[i] && c[i] < 200 && wide[i] > 0.34 && !(hole && hole[i] > 0.1)) add[i] = 1;
   // 2. Bayangan benda: menurut AI bukan objek, warnanya latar yang digelapkan, dan tepinya memudar.
   const drop = shadow(sm, back, c, a, W, H);
   if (photo) {
@@ -751,6 +839,100 @@ function shadow(sm: Img, b: Uint8ClampedArray, c: Float32Array, a: Float32Array,
   return out;
 }
 
+/**
+ * Rambut, bulu, dan ranting: model menandai seluruh gumpalannya sebagai objek, termasuk latar yang terlihat di sela helainya.
+ * Latar ditelusuri dari luar, boleh meloncati helai tipis, lalu alfa helainya dihitung dari warna latar dan warna helai setempat.
+ */
+export function comb(img: Img, cut: Cut, plain: boolean): boolean {
+  const { w, h } = img, s = Math.min(1, 1400 / Math.max(w, h)), W = Math.max(1, Math.round(w * s)), H = Math.max(1, Math.round(h * s)), n = W * H;
+  const sm = resize(img, W, H, true), d = sm.data, a = resizeF(Float32Array.from(cut.alpha), w, h, W, H, 1, true);
+  const B = new Float32Array(n * 3), got = new Uint8Array(n), q = new Int32Array(n), deep = new Uint16Array(n);
+  let head = 0, tail = 0;
+  const step = 16, reach = Math.round(Math.max(W, H) * 0.17), hop = Math.max(2, Math.round(Math.max(W, H) / 220));
+  for (let i = 0; i < n; i++) if (a[i] < 6) {
+    got[i] = 1;
+    B[i * 3] = d[i * 4]; B[i * 3 + 1] = d[i * 4 + 1]; B[i * 3 + 2] = d[i * 4 + 2];
+  }
+  // Warna latar di dekat objek dirata-rata dulu supaya derau dan helai yang lepas tidak ikut menjadi contoh latar.
+  const near = resize(sm, W / 8, H / 8, true), mask = resizeF(Float32Array.from(got), W, H, near.w, near.h, 1, true), clean = newImg(near.w, near.h);
+  for (let i = 0; i < mask.length; i++) if (mask[i] > 0.999) { clean.data.set(near.data.subarray(i * 4, i * 4 + 3), i * 4); clean.data[i * 4 + 3] = 255; }
+  const base = resize(bleed(clean), W, H, true).data;
+  for (let i = 0; i < n; i++) if (got[i]) {
+    const x = i % W;
+    B[i * 3] = base[i * 4]; B[i * 3 + 1] = base[i * 4 + 1]; B[i * 3 + 2] = base[i * 4 + 2];
+    if ((x > 0 && !got[i - 1]) || (x < W - 1 && !got[i + 1]) || (i >= W && !got[i - W]) || (i < n - W && !got[i + W])) q[tail++] = i;
+  }
+  const out = got.slice();
+  const away = (i: number, j: number) => Math.hypot(d[j * 4] - B[i * 3], d[j * 4 + 1] - B[i * 3 + 1], d[j * 4 + 2] - B[i * 3 + 2]);
+  while (head < tail) {
+    const i = q[head++], x = i % W, y = (i / W) | 0;
+    if (deep[i] >= reach) continue;
+    for (let k = 0; k < 4; k++) {
+      const dx = k === 0 ? 1 : k === 1 ? -1 : 0, dy = k === 2 ? 1 : k === 3 ? -1 : 0;
+      for (let t = 1; t <= hop; t++) {
+        const X = x + dx * t, Y = y + dy * t;
+        if (X < 0 || Y < 0 || X >= W || Y >= H) break;
+        const j = Y * W + X;
+        if (got[j]) break;
+        if (away(i, j) > step) continue;
+        got[j] = 1; deep[j] = deep[i] + t; q[tail++] = j;
+        for (let c = 0; c < 3; c++) B[j * 3 + c] = B[i * 3 + c] * 0.85 + d[j * 4 + c] * 0.15;
+        break;
+      }
+    }
+  }
+  const gap = new Uint8Array(n);
+  for (let i = 0; i < n; i++) gap[i] = got[i] && !out[i] ? 1 : 0;
+  // Bidang luas yang sewarna latar adalah bagian objek (baju putih di latar putih), bukan sela rambut.
+  const r = Math.max(4, Math.round(Math.max(W, H) / 75)), wide = grow(grow(gap, W, H, r, 0), W, H, r + 2, 1);
+  // Sela rambut selalu berselang-seling dengan helai yang jelas berbeda dari latar.
+  for (let i = 0; i < n; i++) if (wide[i]) gap[i] = 0;
+  const ref = newImg(W, H);
+  for (let i = 0; i < n; i++) if (got[i]) { ref.data[i * 4] = B[i * 3]; ref.data[i * 4 + 1] = B[i * 3 + 1]; ref.data[i * 4 + 2] = B[i * 3 + 2]; ref.data[i * 4 + 3] = 255; }
+  const back = bleed(ref);
+  const G = new Float32Array(n), K = new Float32Array(n), M = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    G[i] = gap[i];
+    const p = i * 4;
+    const v = Math.hypot(d[p] - back.data[p], d[p + 1] - back.data[p + 1], d[p + 2] - back.data[p + 2]);
+    if (!out[i]) { if (v > 60) K[i] = 1; else if (v > step) M[i] = 1; }
+  }
+  const sg = Math.max(W, H) / 160, mg = blurF(G, W, H, sg), mk = blurF(K, W, H, sg), mm = blurF(M, W, H, sg);
+  for (let i = 0; i < n; i++) if (gap[i] && !(mg[i] > 0.06 && mk[i] > 0.12 && mk[i] > mm[i] * (plain ? 0.6 : 1.2))) gap[i] = 0;
+  // Cirinya rambut: selanya kecil-kecil dan rapat. Kilau helm, celah tangan, atau hiasan yang warnanya mirip latar tidak begitu.
+  let count = 0;
+  components(grow(gap, W, H, 3, 1), W, H, (px) => {
+    let g = 0, e = 0, k = 0;
+    for (const i of px) { k += K[i]; if (!gap[i]) continue; g++; if (!gap[i - 1] || !gap[i + 1] || !gap[i - W] || !gap[i + W]) e++; }
+    if (px.length > n * 0.0006 && e > g * 0.6 && k > px.length * 0.26) { count += g; return; }
+    for (const i of px) gap[i] = 0;
+  });
+  if (count < n * 0.0004) return false;
+  const zone = resizeF(blurF(Float32Array.from(grow(gap, W, H, 2, 1)), W, H, 1), W, H, w, h, 1, true), bk = resize(back, w, h, true).data;
+  const src = img.data, R = Math.max(2, Math.round(3 / s)), S = R > 4 ? 2 : 1;
+  for (let i = 0; i < w * h; i++) {
+    const z = Math.min(1, zone[i] * 1.5);
+    if (z < 0.03 || cut.alpha[i] < 3) continue;
+    const x = i % w, y = (i / w) | 0, p = i * 4, b0 = bk[p], b1 = bk[p + 1], b2 = bk[p + 2];
+    const u0 = src[p] - b0, u1 = src[p + 1] - b1, u2 = src[p + 2] - b2, u = Math.hypot(u0, u1, u2);
+    let top = 0, tj = p;
+    for (let dy = -R; dy <= R; dy += S) for (let dx = -R; dx <= R; dx += S) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+      const j = (Y * w + X) * 4, v = Math.hypot(src[j] - b0, src[j + 1] - b1, src[j + 2] - b2);
+      if (v > top) { top = v; tj = j; }
+    }
+    const v0 = src[tj] - b0, v1 = src[tj + 1] - b1, v2 = src[tj + 2] - b2;
+    const al = top < 24 ? 0 : clamp(((u0 * v0 + u1 * v1 + u2 * v2) / (top * top) - 0.08) / 0.8, 0, 1);
+    const A = (al * z + (1 - z)) * 255;
+    if (A < cut.alpha[i]) {
+      cut.alpha[i] = A;
+      for (let c = 0; c < 3; c++) cut.fg.data[p + c] = u > top * 0.85 ? src[p + c] : src[tj + c];
+    }
+  }
+  return true;
+}
+
 export type Method = 'otomatis' | 'warna' | 'ai';
 /** Cara yang akhirnya dipakai. kain: lembar kaos ditemukan di dalam foto. gabungan: AI dilengkapi warna latar. */
 export type Used = 'warna' | 'kain' | 'ai' | 'gabungan';
@@ -764,18 +946,25 @@ export async function removeBackground(img: Img, src: Img, method: Method, o: Co
   // Foto berlatar buram bisa tampak seragam di bingkainya; hanya gambar rata yang boleh lolos dengan nilai rendah.
   const framed = even > (flat > 0.88 ? 0.78 : 0.96);
   // Desain rata di latar seragam tidak butuh AI, jadi laptop lama tidak perlu menunggu.
+  let quick: Cut | null = null;
   if (method === 'warna' || (method === 'otomatis' && framed && flat > 0.965)) {
     const sheet = framed ? null : findSheet(img);
-    return { cut: cutByColour(img, o, sheet ?? undefined), used: sheet ? 'kain' : 'warna' };
+    quick = cutByColour(img, o, sheet ?? undefined, src);
+    let kept = 0;
+    for (let i = 0; i < quick.alpha.length; i += 11) if (quick.alpha[i] > 127) kept++;
+    // Hampir tidak ada yang tersisa: warna desainnya mirip kain, jadi AI ikut dimintai pendapat.
+    if (method === 'warna' || kept * 11 > quick.alpha.length * 0.03) return { cut: quick, used: sheet ? 'kain' : 'warna' };
   }
   const matte = await runMatte(), ai = cutByMatte(img, matte);
   if (framed) {
-    const col = cutByColour(img, o);
+    const col = quick ?? cutByColour(img, o, undefined, src);
     // Bila sebagian besar objek menurut AI ikut terbuang, warna objek dan latarnya memang serupa: pakai semua temuan AI.
     let n = 0, lost = 0;
     for (let i = 0; i < ai.alpha.length; i += 7) if (ai.alpha[i] > 230) { n++; if (col.alpha[i] < 60) lost++; }
     const cut = merge(img, col, ai, matte, lost > n * 0.5, flat < 0.965);
-    return cut ? { cut, used: 'gabungan' } : { cut: ai, used: 'ai' };
+    const done = cut ?? ai;
+    comb(img, done, true);
+    return { cut: done, used: cut ? 'gabungan' : 'ai' };
   }
   const sheet = findSheet(img);
   if (sheet) {
@@ -784,10 +973,11 @@ export async function removeBackground(img: Img, src: Img, method: Method, o: Co
     for (let i = 0; i < P.length; i++) if (P[i] > 0.5) { n++; inside += sheet.inside[i]; cloth += sheet.region[i]; }
     const onCloth = cloth < n * 0.35;
     if ((inside > n * 0.7 && onCloth) || flat > 0.88) {
-      const col = cutByColour(img, o, sheet);
+      const col = cutByColour(img, o, sheet, src);
       return { cut: (onCloth && merge(img, col, ai, matte)) || col, used: 'kain' };
     }
   }
+  comb(img, ai, false);
   return { cut: ai, used: 'ai' };
 }
 
