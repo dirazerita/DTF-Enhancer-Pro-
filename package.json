@@ -1,7 +1,7 @@
 {
   "name": "tinta-tajam",
   "productName": "Tinta Tajam",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Studio penyiapan desain sablon DTF: pertajam, hapus latar, halftone, vektor, siap cetak 300 DPI",
