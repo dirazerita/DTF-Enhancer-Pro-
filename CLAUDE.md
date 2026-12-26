@@ -1,0 +1,7 @@
+# Catatan kerja
+
+- Teks antarmuka berbahasa Indonesia dan Inggris, keduanya di `src/ui/i18n.ts`.
+- Algoritma di `src/core/` tidak boleh menyentuh DOM supaya bisa diuji dengan `node --test`.
+- Perubahan pada `enhance.ts` atau `background.ts`: lihat hasilnya dengan mata pada foto kaos hitam, putih, dan kuning; angka saja tidak cukup. Jangan menaikkan batas `LIMIT`, tulisan kecil akan rusak.
+- Uji asap paket: `npm run build && npx electron . --uji keluar/uji` (tangkapan layar dan berkas simpan ada di folder itu).
+- Rilis GitHub hanya dibuat bila diminta pemilik.

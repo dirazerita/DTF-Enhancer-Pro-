@@ -1,0 +1,42 @@
+name: Bangun
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "bangun-${{ github.ref }}", cancel-in-progress: true }
+env: { ONNXRUNTIME_NODE_INSTALL: skip }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cp LISENSI-PIHAK-KETIGA.md dist/ && cp -r lisensi dist/
+      - uses: actions/upload-artifact@v4
+        with: { name: TintaTajam-Web, path: dist, include-hidden-files: true, if-no-files-found: error }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run paket-windows
+      - name: Uji paket jadi
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "keluar\win-unpacked\Tinta Tajam.exe" -ArgumentList '--uji', "$PWD\keluar\uji" -PassThru -Wait
+          Get-Content keluar\uji\laporan.json
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: uji-windows, path: keluar/uji, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: TintaTajam-Windows, path: keluar/TintaTajam-*.exe, if-no-files-found: error }

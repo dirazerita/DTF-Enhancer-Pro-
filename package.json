@@ -1,0 +1,83 @@
+{
+  "name": "tinta-tajam",
+  "productName": "Tinta Tajam",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Studio penyiapan desain sablon DTF: pertajam, hapus latar, halftone, vektor, siap cetak 300 DPI",
+  "author": "Harindra Darmawan",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "prepare-ort": "node tools/copy-ort.mjs",
+    "dev": "npm run prepare-ort && vite",
+    "build": "npm run prepare-ort && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "test": "node --test test/*.test.mjs",
+    "uji-desktop": "electron . --uji keluar/uji",
+    "paket-windows": "npm run build && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@preact/signals": "^2.12.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "onnxruntime-web": "^1.31.1",
+    "playwright-core": "^1.66.1",
+    "preact": "^11.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "build": {
+    "appId": "id.tintatajam.desktop",
+    "productName": "Tinta Tajam",
+    "directories": {
+      "output": "keluar",
+      "buildResources": "public"
+    },
+    "files": [
+      "dist/**",
+      "desktop/**",
+      "package.json",
+      "LISENSI-PIHAK-KETIGA.md",
+      "lisensi/**",
+      "!node_modules/onnxruntime-node/bin/**",
+      "node_modules/onnxruntime-node/bin/napi-v6/${platform}/${arch}/**",
+      "!node_modules/onnxruntime-node/bin/**/dxcompiler.dll"
+    ],
+    "asarUnpack": [
+      "dist/models/**",
+      "node_modules/onnxruntime-node/bin/**"
+    ],
+    "electronLanguages": [
+      "id",
+      "en-US"
+    ],
+    "win": {
+      "icon": "public/icon-512.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TintaTajam-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TintaTajam-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "public/icon-512.png"
+    }
+  }
+}
